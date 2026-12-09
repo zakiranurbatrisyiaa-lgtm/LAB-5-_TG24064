@@ -1,0 +1,36 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+env:
+  SERVER_IP: 178.128.110.51
+  REMOTE_BASE: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: python3 -m unittest -v
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy site to server
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "$DEPLOY_KEY" > key
+          chmod 600 key
+          rsync -r -e "ssh -i key -o StrictHostKeyChecking=no" site/ "deploy@$SERVER_IP:${REMOTE_BASE}${OWNER}/"
+      - name: Show URL
+        run: echo "Live at http://$SERVER_IP/${{ github.repository_owner }}/"
